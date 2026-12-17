@@ -75,10 +75,10 @@ PORT=8000
 
 ```bash
 # Run with Python
-python main.py
+python server/main.py
 
 # Or with Uvicorn
-uvicorn main:app --reload --host 127.0.0.1 --port 8000
+uvicorn server.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Open your browser and navigate to:
@@ -92,8 +92,6 @@ http://127.0.0.1:8000
 
 ```
 AI_Interview_Question/
-├── main.py                     # Root FastAPI application entrypoint & static mount
-│
 ├── client/                     # Frontend UI assets
 │   ├── index.html              # Main HTML application
 │   ├── css/
@@ -102,6 +100,7 @@ AI_Interview_Question/
 │       └── app.js              # Frontend logic & API interaction
 │
 ├── server/                     # Backend Python business logic
+│   ├── main.py                 # FastAPI application entrypoint & static mount
 │   ├── routes.py               # REST API endpoints (APIRouter)
 │   ├── database.py             # DB connection & session engine
 │   ├── models.py               # SQLAlchemy database tables
@@ -131,7 +130,7 @@ AI_Interview_Question/
    - **Name**: `ai-interview-platform`
    - **Runtime**: `Python 3`
    - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - **Start Command**: `uvicorn server.main:app --host 0.0.0.0 --port $PORT`
 5. Under **Environment Variables**, add:
    - `GEMINI_API_KEY`: `your_gemini_api_key`
    - `PYTHON_VERSION`: `3.11.9`

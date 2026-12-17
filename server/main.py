@@ -7,15 +7,17 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
 # Ensure server folder is in Python path
-SERVER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server")
+SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.abspath(os.path.join(SERVER_DIR, ".."))
 if SERVER_DIR not in sys.path:
     sys.path.insert(0, SERVER_DIR)
 
-from server.database import init_db
-from server.routes import router as api_router
+from database import init_db
+from routes import router as api_router
 
 # Load environment & initialize DB tables
-load_dotenv()
+ENV_PATH = os.path.join(ROOT_DIR, ".env")
+load_dotenv(ENV_PATH if os.path.exists(ENV_PATH) else None)
 init_db()
 
 app = FastAPI(
@@ -37,7 +39,7 @@ app.add_middleware(
 app.include_router(api_router)
 
 # 2. Mount Client Frontend & Serve Index
-CLIENT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "client"))
+CLIENT_DIR = os.path.join(ROOT_DIR, "client")
 
 if os.path.exists(CLIENT_DIR):
     app.mount("/static", StaticFiles(directory=CLIENT_DIR), name="static")
@@ -55,4 +57,4 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", 8000))
     print(f"Starting RAG AI Interviewer server on http://{host}:{port}...")
-    uvicorn.run("main:app", host=host, port=port, reload=True)
+    uvicorn.run("main:app", host=host, port=port, reload=True, app_dir=SERVER_DIR)

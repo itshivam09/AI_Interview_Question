@@ -4,10 +4,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.abspath(os.path.join(SERVER_DIR, ".."))
 if SERVER_DIR not in sys.path:
     sys.path.insert(0, SERVER_DIR)
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./interview_rag.db")
+DEFAULT_DB_PATH = os.path.join(ROOT_DIR, "interview_rag.db").replace(os.sep, "/")
+DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DEFAULT_DB_PATH}")
 
 engine = create_engine(
     DATABASE_URL, 
