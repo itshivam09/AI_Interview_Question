@@ -3,36 +3,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RAG AI Interviewer & Scorecard Pro</title>
+  <title>InterviewIQ — Enterprise AI Interview &amp; Assessment Platform</title>
   <meta name="description" content="RAG-based AI Interview preparation platform that grounds questions in your real resume and evaluates your technical answers with an intelligent scorecard.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Cpath d='M12 13v14M22.5 13a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm2.5 10.5 4.5 4.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
   
   <!-- Google Fonts: Outfit and Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Identity Services (for Google Sign-In) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="/static/css/style.css?v=2">
+  <link rel="stylesheet" href="/static/css/style.css?v=9">
 </head>
-<body class="dark-theme">
-  <!-- Dynamic Futuristic AI Cursor -->
-  <div id="cursor-dot" class="cursor-dot cursor-hidden"></div>
-  <div id="cursor-ring" class="cursor-ring cursor-hidden"></div>
-
-  <!-- Background Glow Orbs -->
-  <div class="glow-orb orb-1"></div>
-  <div class="glow-orb orb-2"></div>
-  <div class="glow-orb orb-3"></div>
+<body>
+  <!-- Subtle Dynamic Grid Background -->
+  <div class="bg-grid-layer" aria-hidden="true"></div>
 
   <!-- Navigation Header -->
   <header class="app-header">
     <div class="header-container">
       <div class="brand-wrapper">
-        <div class="brand-logo">
-          <i data-lucide="bot" class="logo-icon"></i>
+        <div class="brand-logo" aria-hidden="true">
+          <svg class="formal-logo-svg" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="iqBrandGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0f172a"/>
+                <stop offset="100%" stop-color="#4338ca"/>
+              </linearGradient>
+            </defs>
+            <rect width="40" height="40" rx="10" fill="url(#iqBrandGrad)"/>
+            <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="9.25" stroke="rgba(255,255,255,0.18)" stroke-width="1.5"/>
+            <line x1="12.5" y1="12.5" x2="12.5" y2="27.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="23" cy="20" r="6.8" stroke="#ffffff" stroke-width="2.5"/>
+            <line x1="25.5" y1="22.8" x2="30" y2="27.5" stroke="#a5b4fc" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
         </div>
         <div class="brand-text">
           <h1 class="brand-title">InterviewIQ <span class="badge-rag">RAG AI</span></h1>
@@ -41,6 +50,30 @@
       </div>
 
       <div class="header-actions">
+        <span id="guest-quota-pill" class="guest-quota-pill" title="Guest users get 2 free interviews. Sign up for unlimited access & history.">
+          Guest: 2/2 left
+        </span>
+        <button id="btn-theme-toggle" class="btn-icon-only" title="Toggle Light / Dark Theme" aria-label="Toggle Theme">
+          <i data-lucide="moon" id="theme-toggle-icon"></i>
+        </button>
+        <button id="btn-history" class="btn-ghost" title="View Your Past Interview Sessions">
+          <i data-lucide="history" class="btn-icon"></i>
+          <span>History</span>
+        </button>
+        <button id="btn-api-key" class="btn-ghost" title="Configure Gemini API Key">
+          <span class="status-dot warn" id="api-key-status-dot"></span>
+          <i data-lucide="key-round" class="btn-icon"></i>
+          <span id="api-key-btn-label">API Key</span>
+        </button>
+        <button id="btn-open-auth" class="btn-primary btn-sm" title="Sign In or Create Account">
+          <i data-lucide="user-check" class="btn-icon"></i>
+          <span>Sign In</span>
+        </button>
+        <div id="user-profile-chip" class="user-chip" style="display: none;">
+          <span class="user-avatar-dot" id="user-avatar-letter">U</span>
+          <span class="user-chip-name" id="user-chip-name">User</span>
+          <button type="button" id="btn-logout" class="btn-link logout-link" title="Sign Out">Logout</button>
+        </div>
         <button id="btn-reset-app" class="btn-ghost" style="display: none;" title="Restart Session">
           <i data-lucide="rotate-ccw" class="btn-icon"></i>
           <span>New Interview</span>
@@ -58,7 +91,7 @@
         <span class="hero-tag"><i data-lucide="sparkles" class="tag-icon"></i> Powered by Retrieval-Augmented Generation</span>
         <h2 class="hero-title">Practice Technical Interviews Grounded In <span class="gradient-text">Your Real Experience</span></h2>
         <p class="hero-desc">
-          Upload your resume. Our RAG engine extracts your actual projects, architecture decisions, and technologies to simulate an authentic interview — then gives you a precise scorecard of what was right and what needs work.
+          Upload your resume, optionally paste a target Job Description, and run an adaptive mock interview. Our RAG engine verifies your answers against your actual experience and delivers an actionable scorecard.
         </p>
       </div>
 
@@ -69,39 +102,98 @@
             <div class="card-icon-wrap"><i data-lucide="file-text"></i></div>
             <div>
               <h3 class="card-title">1. Upload Your Resume</h3>
-              <p class="card-subtitle">PDF or TXT supported (Max 10MB)</p>
+              <p class="card-subtitle">PDF, DOCX, TXT, or Paste Text (Max 10MB)</p>
             </div>
           </div>
 
-          <div id="dropzone" class="dropzone">
-            <input type="file" id="resume-file-input" accept=".pdf,.txt" style="display: none;">
-            <div class="dropzone-inner" id="dropzone-content">
-              <div class="upload-icon-circle">
-                <i data-lucide="upload-cloud" class="upload-icon"></i>
+          <!-- Upload Mode Tabs & Sample Button -->
+          <div class="upload-toolbar">
+            <div class="mini-tabs">
+              <button type="button" class="mini-tab active" id="tab-upload-file">Upload File</button>
+              <button type="button" class="mini-tab" id="tab-paste-text">Paste Text</button>
+            </div>
+            <button type="button" class="btn-link sample-btn" id="btn-load-sample">
+              <i data-lucide="zap" class="inline-icon"></i> Load Sample Resume
+            </button>
+          </div>
+
+          <!-- Mode A: File Dropzone -->
+          <div id="panel-upload-file">
+            <div id="dropzone" class="dropzone">
+              <input type="file" id="resume-file-input" accept=".pdf,.txt,.docx" style="display: none;">
+              <div class="dropzone-inner" id="dropzone-content">
+                <div class="upload-icon-circle">
+                  <i data-lucide="upload-cloud" class="upload-icon"></i>
+                </div>
+                <p class="dropzone-primary">Drag & drop your resume here, or <span class="browse-link">browse</span></p>
+                <p class="dropzone-secondary">Supports .pdf, .docx, and .txt files</p>
               </div>
-              <p class="dropzone-primary">Drag & drop your resume here, or <span class="browse-link">browse</span></p>
-              <p class="dropzone-secondary">Extracts your projects, tools & achievements automatically</p>
-            </div>
 
-            <!-- Uploading State -->
-            <div id="upload-spinner" class="upload-state-view" style="display: none;">
-              <div class="spinner"></div>
-              <p class="upload-state-text">Analyzing & extracting resume sections...</p>
-            </div>
+              <!-- Uploading State -->
+              <div id="upload-spinner" class="upload-state-view" style="display: none;">
+                <div class="spinner"></div>
+                <p class="upload-state-text">Analyzing & indexing resume embeddings...</p>
+              </div>
 
-            <!-- Success State -->
-            <div id="upload-success" class="upload-state-view" style="display: none;">
-              <div class="success-icon-circle"><i data-lucide="check" class="success-icon"></i></div>
-              <p class="upload-success-name" id="uploaded-filename">resume.pdf</p>
-              <p class="upload-success-meta" id="uploaded-meta">✓ Resume verified & ready for interview</p>
-              <button type="button" class="btn-link" id="btn-reupload">Change resume</button>
+              <!-- Success State -->
+              <div id="upload-success" class="upload-state-view" style="display: none;">
+                <div class="success-icon-circle"><i data-lucide="check" class="success-icon"></i></div>
+                <p class="upload-success-name" id="uploaded-filename">resume.pdf</p>
+                <p class="upload-success-meta" id="uploaded-meta">✓ Resume verified & ready for interview</p>
+                <button type="button" class="btn-link" id="btn-reupload">Change resume</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode B: Paste Resume Text -->
+          <div id="panel-paste-text" style="display: none;">
+            <div class="paste-resume-box">
+              <textarea id="paste-resume-textarea" class="form-textarea" rows="7" placeholder="Paste your resume text here (Summary, Skills, Projects, Experience)..."></textarea>
+              <button type="button" id="btn-submit-pasted-resume" class="btn-primary btn-sm-full">
+                <i data-lucide="check-circle-2"></i>
+                <span>Process Pasted Resume</span>
+              </button>
             </div>
           </div>
 
           <!-- Parsed Sections Tags -->
           <div id="sections-preview" class="sections-container" style="display: none;">
-            <span class="sections-label"><i data-lucide="layers" class="label-icon"></i> Detected Sections:</span>
+            <div class="sections-top-row">
+              <span class="sections-label"><i data-lucide="layers" class="label-icon"></i> Detected Sections:</span>
+              <span class="rag-mode-pill" id="rag-embedding-badge">TF-IDF</span>
+            </div>
             <div class="tag-list" id="detected-tags"></div>
+          </div>
+
+          <!-- Optional Job Description & Skill Gap Analyzer -->
+          <div class="jd-section">
+            <div class="jd-header">
+              <label for="job-description-input" class="form-label">
+                <i data-lucide="briefcase" class="inline-icon"></i> Target Job Description <span class="optional-tag">(Optional)</span>
+              </label>
+              <button type="button" id="btn-analyze-jd" class="btn-ghost btn-xs" disabled>
+                <i data-lucide="scan-search" class="inline-icon"></i> Analyze Match
+              </button>
+            </div>
+            <textarea id="job-description-input" class="form-textarea" rows="3" placeholder="Paste the job description to run a skill-gap check and tailor questions to missing requirements..."></textarea>
+
+            <div id="jd-analysis-result" class="jd-analysis-box" style="display: none;">
+              <div class="jd-score-row">
+                <span class="jd-match-label">Resume–JD Match:</span>
+                <span class="jd-match-badge" id="jd-match-score">0%</span>
+              </div>
+              <p class="jd-gap-summary" id="jd-gap-summary"></p>
+              <div class="jd-chips-wrap">
+                <div class="jd-chip-group">
+                  <span class="chip-heading green">Matched Skills:</span>
+                  <div id="jd-matching-skills" class="tag-list"></div>
+                </div>
+                <div class="jd-chip-group">
+                  <span class="chip-heading amber">Gaps to Practice:</span>
+                  <div id="jd-missing-skills" class="tag-list"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -111,7 +203,7 @@
             <div class="card-icon-wrap"><i data-lucide="sliders"></i></div>
             <div>
               <h3 class="card-title">2. Interview Preferences</h3>
-              <p class="card-subtitle">Customize target role and difficulty</p>
+              <p class="card-subtitle">Customize target role, focus mode, and difficulty</p>
             </div>
           </div>
 
@@ -126,6 +218,29 @@
                 <button type="button" class="role-pill" data-role="Backend Developer">Backend</button>
                 <button type="button" class="role-pill" data-role="Data Scientist">Data Science</button>
                 <button type="button" class="role-pill" data-role="DevOps / Cloud">DevOps</button>
+              </div>
+            </div>
+
+            <!-- Interview Focus Mode -->
+            <div class="form-group">
+              <label class="form-label">Interview Focus Mode</label>
+              <div class="segmented-control">
+                <label class="segment-option">
+                  <input type="radio" name="interview-mode" value="Mixed" checked>
+                  <span class="segment-label">Mixed</span>
+                </label>
+                <label class="segment-option">
+                  <input type="radio" name="interview-mode" value="Coding & DSA">
+                  <span class="segment-label">Coding / DSA</span>
+                </label>
+                <label class="segment-option">
+                  <input type="radio" name="interview-mode" value="System Design">
+                  <span class="segment-label">System Design</span>
+                </label>
+                <label class="segment-option">
+                  <input type="radio" name="interview-mode" value="Behavioral (STAR)">
+                  <span class="segment-label">Behavioral</span>
+                </label>
               </div>
             </div>
 
@@ -154,7 +269,7 @@
 
             <!-- Total Questions -->
             <div class="form-group">
-              <label for="num-questions" class="form-label">Number of Questions</label>
+              <label class="form-label">Number of Questions</label>
               <div class="segmented-control">
                 <label class="segment-option">
                   <input type="radio" name="num-questions" value="3">
@@ -197,7 +312,15 @@
           </div>
         </div>
         <div class="status-right">
-          <div class="timer-box">
+          <button type="button" id="btn-tts-toggle" class="btn-ghost btn-xs" title="Toggle AI Voice Read-Aloud">
+            <i data-lucide="volume-2" class="inline-icon" id="tts-icon"></i>
+            <span id="tts-label">Read Aloud: Off</span>
+          </button>
+          <div class="timer-box" title="Current Question Time">
+            <i data-lucide="hourglass" class="timer-icon"></i>
+            <span id="question-timer">00:00</span>
+          </div>
+          <div class="timer-box" title="Total Session Time">
             <i data-lucide="clock" class="timer-icon"></i>
             <span id="interview-timer">00:00</span>
           </div>
@@ -216,6 +339,9 @@
               <span class="interviewer-name">AI Technical Interviewer</span>
               <span class="interviewer-status">RAG Grounded in your Resume</span>
             </div>
+            <button type="button" id="btn-speak-question" class="btn-icon-only ml-auto" title="Speak Question">
+              <i data-lucide="volume-2"></i>
+            </button>
           </div>
 
           <div class="question-body">
@@ -239,10 +365,27 @@
               <i data-lucide="message-square" class="label-icon"></i> Your Answer
             </label>
             <div class="speech-controls">
+              <button type="button" id="btn-toggle-code-mode" class="btn-voice" title="Switch between plain text and code editor mode">
+                <i data-lucide="code-2" class="mic-icon"></i>
+                <span id="code-mode-label">Code Mode</span>
+              </button>
+              <button type="button" id="btn-get-hint" class="btn-voice" title="Get a subtle hint from ideal criteria">
+                <i data-lucide="lightbulb" class="mic-icon"></i>
+                <span>Hint</span>
+              </button>
               <button type="button" id="btn-voice-input" class="btn-voice" title="Click to speak your answer">
                 <i data-lucide="mic" class="mic-icon" id="mic-icon"></i>
                 <span id="mic-status-text">Voice Input</span>
               </button>
+            </div>
+          </div>
+
+          <!-- Optional Hint Box -->
+          <div id="hint-banner" class="hint-banner" style="display: none;">
+            <i data-lucide="lightbulb" class="col-icon purple"></i>
+            <div>
+              <strong>Interviewer Hint:</strong>
+              <span id="hint-text"></span>
             </div>
           </div>
 
@@ -256,7 +399,7 @@
             
             <div class="textarea-footer">
               <span class="word-counter" id="word-count">0 words</span>
-              <span class="hint-text">Tip: Mention concrete tools, metrics, and architecture patterns for a high score.</span>
+              <span class="hint-text">Tip: Mention concrete tools, metrics, and trade-offs for a high score. (Tab works in Code Mode)</span>
             </div>
           </div>
 
@@ -278,11 +421,18 @@
             <div class="eval-badge-wrap">
               <span class="correctness-pill" id="eval-status-badge">Correct</span>
               <span class="eval-score" id="eval-score-num">9.0 / 10</span>
+              <span class="eval-source-pill" id="eval-source-badge">AI Graded</span>
             </div>
             <button type="button" id="btn-close-eval" class="btn-icon-only"><i data-lucide="x"></i></button>
           </div>
 
           <p class="eval-feedback-text" id="eval-feedback"></p>
+
+          <!-- RAG Evidence Matched -->
+          <div id="eval-rag-evidence-box" class="rag-evidence-box" style="display: none;">
+            <h4><i data-lucide="database" class="col-icon"></i> Resume Evidence Retrieved (RAG)</h4>
+            <div id="eval-rag-evidence-list" class="rag-evidence-list"></div>
+          </div>
 
           <div class="eval-details-grid">
             <div class="eval-column strengths-col">
@@ -300,7 +450,28 @@
             <p id="eval-ideal-answer"></p>
           </div>
 
+          <!-- Adaptive Follow-Up Probe Section -->
+          <div id="followup-container" class="followup-box" style="display: none;">
+            <div class="followup-header">
+              <span class="followup-badge"><i data-lucide="git-branch" class="inline-icon"></i> Follow-Up Probe</span>
+              <span class="followup-focus" id="followup-focus-text"></span>
+            </div>
+            <p class="followup-question-text" id="followup-question-text"></p>
+            <textarea id="followup-answer-input" class="form-textarea" rows="3" placeholder="Answer this follow-up probe to clarify and boost your score..."></textarea>
+            <div class="followup-actions">
+              <button type="button" id="btn-submit-followup" class="btn-primary btn-sm">
+                <i data-lucide="send"></i>
+                <span>Submit Follow-up</span>
+              </button>
+            </div>
+            <div id="followup-result-box" class="followup-result" style="display: none;"></div>
+          </div>
+
           <div class="eval-footer">
+            <button type="button" id="btn-request-followup" class="btn-ghost" style="display: none;">
+              <i data-lucide="git-branch"></i>
+              <span>Try Follow-Up Probe</span>
+            </button>
             <button type="button" id="btn-next-question" class="btn-primary btn-full">
               <span id="next-q-text">Proceed to Next Question</span>
               <i data-lucide="chevron-right"></i>
@@ -313,7 +484,6 @@
 
     <!-- ================= STAGE 3: COMPREHENSIVE SCORECARD ================= -->
     <section id="stage-scorecard" class="stage-section">
-      <!-- Printable Scorecard Container -->
       <div id="scorecard-report" class="scorecard-container">
         
         <!-- Scorecard Header Banner -->
@@ -324,6 +494,7 @@
             <p class="scorecard-subtitle">
               Role: <strong id="scorecard-role">Full Stack Developer</strong> | 
               Level: <strong id="scorecard-difficulty">Mid-Level</strong> | 
+              Mode: <strong id="scorecard-mode">Mixed</strong> | 
               Session ID: <span id="scorecard-session-id" class="code-pill">...</span>
             </p>
           </div>
@@ -345,7 +516,6 @@
 
         <!-- Stats Bar: Correct vs Partially Correct vs Incorrect -->
         <div class="stats-overview-grid">
-          <!-- Total Questions -->
           <div class="stat-card glass-card">
             <div class="stat-icon total"><i data-lucide="help-circle"></i></div>
             <div class="stat-content">
@@ -354,7 +524,6 @@
             </div>
           </div>
 
-          <!-- Sahi (Correct) -->
           <div class="stat-card glass-card stat-correct">
             <div class="stat-icon correct"><i data-lucide="check-circle"></i></div>
             <div class="stat-content">
@@ -363,7 +532,6 @@
             </div>
           </div>
 
-          <!-- Partially Correct -->
           <div class="stat-card glass-card stat-partial">
             <div class="stat-icon partial"><i data-lucide="alert-triangle"></i></div>
             <div class="stat-content">
@@ -372,7 +540,6 @@
             </div>
           </div>
 
-          <!-- Galat / Needs Improvement -->
           <div class="stat-card glass-card stat-incorrect">
             <div class="stat-icon incorrect"><i data-lucide="x-circle"></i></div>
             <div class="stat-content">
@@ -384,7 +551,6 @@
 
         <!-- Executive Summary & Category Breakdown -->
         <div class="scorecard-analysis-grid">
-          <!-- Executive Summary -->
           <div class="glass-card analysis-card">
             <h3 class="card-title-sm"><i data-lucide="file-check-2" class="title-icon"></i> Executive Assessment</h3>
             <p class="executive-summary-text" id="scorecard-executive-summary">Generating candidate analysis...</p>
@@ -401,12 +567,9 @@
             </div>
           </div>
 
-          <!-- Category Skill Meters -->
           <div class="glass-card analysis-card">
             <h3 class="card-title-sm"><i data-lucide="bar-chart-3" class="title-icon"></i> Competency Breakdown</h3>
-            <div class="skill-meters-list" id="skill-breakdown-container">
-              <!-- Dynamically filled -->
-            </div>
+            <div class="skill-meters-list" id="skill-breakdown-container"></div>
           </div>
         </div>
 
@@ -417,9 +580,7 @@
             <p class="card-subtitle">Review how each response was graded against your resume context and ideal criteria</p>
           </div>
 
-          <div class="questions-accordion-list" id="questions-review-accordion">
-            <!-- Dynamically populated review items -->
-          </div>
+          <div class="questions-accordion-list" id="questions-review-accordion"></div>
         </div>
 
         <!-- Scorecard Action Buttons -->
@@ -427,6 +588,14 @@
           <button type="button" id="btn-print-scorecard" class="btn-ghost">
             <i data-lucide="printer"></i>
             <span>Print / Save as PDF</span>
+          </button>
+          <button type="button" id="btn-export-md" class="btn-ghost">
+            <i data-lucide="file-down"></i>
+            <span>Export Markdown</span>
+          </button>
+          <button type="button" id="btn-export-json" class="btn-ghost">
+            <i data-lucide="braces"></i>
+            <span>Export JSON</span>
           </button>
           <button type="button" id="btn-restart-interview" class="btn-primary">
             <i data-lucide="rotate-ccw"></i>
@@ -439,7 +608,159 @@
 
   </main>
 
+  <!-- ================= MODAL: GEMINI API KEY ================= -->
+  <div id="modal-api-key" class="modal-overlay" style="display: none;">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <div class="modal-icon-wrap"><i data-lucide="key-round"></i></div>
+        <div>
+          <h3 class="modal-title">Configure Gemini API Key</h3>
+          <p class="modal-subtitle">Stored locally in your browser & sent securely per request</p>
+        </div>
+        <button type="button" id="btn-close-api-modal" class="btn-icon-only"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div id="api-key-server-info" class="alert-box success" style="display: none;">
+          Server already has a Gemini API key configured in <code>.env</code>. You can still override it with your own key below.
+        </div>
+        <div id="api-key-missing-info" class="alert-box error" style="display: none;">
+          No server API key detected. Please enter a Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to enable AI generation and grading.
+        </div>
+        <div class="form-group">
+          <label for="input-gemini-key" class="form-label">Gemini API Key</label>
+          <input type="password" id="input-gemini-key" class="form-input" placeholder="AIzaSy...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-clear-api-key" class="btn-ghost">Clear Saved Key</button>
+        <button type="button" id="btn-save-api-key" class="btn-primary">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SESSION HISTORY ================= -->
+  <div id="modal-history" class="modal-overlay" style="display: none;">
+    <div class="glass-card modal-card modal-wide">
+      <div class="modal-header">
+        <div class="modal-icon-wrap"><i data-lucide="history"></i></div>
+        <div>
+          <h3 class="modal-title">Past Interview Sessions</h3>
+          <p class="modal-subtitle">Revisit completed scorecards or resume in-progress interviews</p>
+        </div>
+        <button type="button" id="btn-close-history-modal" class="btn-icon-only"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div id="history-list-container" class="history-list">
+          <p class="modal-info">Loading past sessions...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: AUTHENTICATION (SIGN IN / REGISTER / OTP / GOOGLE) ================= -->
+  <div id="modal-auth" class="modal-overlay" style="display: none;">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <div class="modal-icon-wrap"><i data-lucide="shield-check"></i></div>
+        <div>
+          <h3 class="modal-title" id="auth-modal-title">Sign In to InterviewIQ</h3>
+          <p class="modal-subtitle" id="auth-modal-subtitle">Unlock unlimited interviews & private past reports</p>
+        </div>
+        <button type="button" id="btn-close-auth-modal" class="btn-icon-only"><i data-lucide="x"></i></button>
+      </div>
+
+      <div id="auth-alert-box" class="alert-box" style="display: none; margin-bottom: 1rem;"></div>
+
+      <!-- Auth Mode Tabs -->
+      <div class="mini-tabs auth-tabs">
+        <button type="button" class="mini-tab active" data-auth-tab="login">Sign In</button>
+        <button type="button" class="mini-tab" data-auth-tab="register">Create Account</button>
+        <button type="button" class="mini-tab" data-auth-tab="otp">Email / OTP</button>
+      </div>
+
+      <!-- Tab 1: Password Login -->
+      <form id="form-login" class="auth-form">
+        <div class="form-group">
+          <label for="login-identifier" class="form-label">Email or Mobile Number</label>
+          <input type="text" id="login-identifier" class="form-input" placeholder="you@example.com or +919876543210" required>
+        </div>
+        <div class="form-group">
+          <label for="login-password" class="form-label">Password</label>
+          <input type="password" id="login-password" class="form-input" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" id="btn-submit-login" class="btn-primary btn-sm-full">Sign In</button>
+      </form>
+
+      <!-- Tab 2: Register Account -->
+      <form id="form-register" class="auth-form" style="display: none;">
+        <div class="form-group">
+          <label for="reg-name" class="form-label">Full Name</label>
+          <input type="text" id="reg-name" class="form-input" placeholder="Shivam Yadav" required>
+        </div>
+        <div class="form-group">
+          <label for="reg-email" class="form-label">Email Address <span class="optional-tag">(OTP sent here)</span></label>
+          <input type="email" id="reg-email" class="form-input" placeholder="you@gmail.com" required>
+        </div>
+        <div class="form-group">
+          <label for="reg-phone" class="form-label">Mobile Number <span class="optional-tag">(Optional)</span></label>
+          <input type="tel" id="reg-phone" class="form-input" placeholder="+919876543210">
+        </div>
+        <div class="form-group">
+          <label for="reg-password" class="form-label">Password (min 6 chars)</label>
+          <input type="password" id="reg-password" class="form-input" minlength="6" placeholder="Create a strong password" required>
+        </div>
+        <button type="submit" id="btn-submit-register" class="btn-primary btn-sm-full">Send Verification OTP</button>
+      </form>
+
+      <!-- Tab 2B: Registration Email OTP Verification Step -->
+      <div id="reg-otp-step" class="auth-form" style="display: none;">
+        <div id="reg-otp-notice" class="alert-box success"></div>
+        <div class="form-group">
+          <label for="reg-otp-code" class="form-label">Enter 6-Digit Email OTP</label>
+          <input type="text" id="reg-otp-code" class="form-input" maxlength="6" placeholder="123456">
+        </div>
+        <button type="button" id="btn-verify-reg-otp" class="btn-primary btn-sm-full">Verify OTP & Complete Sign Up</button>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" id="btn-back-reg" class="btn-link">← Change details</button>
+          <button type="button" id="btn-resend-reg-otp" class="btn-link">Resend OTP</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: Mobile OTP -->
+      <div id="form-otp" class="auth-form" style="display: none;">
+        <div class="form-group">
+          <label for="otp-name" class="form-label">Your Name <span class="optional-tag">(For new accounts)</span></label>
+          <input type="text" id="otp-name" class="form-input" placeholder="e.g. Shivam">
+        </div>
+        <div class="form-group">
+          <label for="otp-phone" class="form-label">Email Address or Mobile Number</label>
+          <div class="otp-phone-row">
+            <input type="text" id="otp-phone" class="form-input" placeholder="you@gmail.com or +919876543210">
+            <button type="button" id="btn-send-otp" class="btn-ghost">Send OTP</button>
+          </div>
+        </div>
+        <div id="otp-verify-section" style="display: none;">
+          <div id="otp-dev-notice" class="alert-box success" style="display: none; margin-bottom: 0.75rem;"></div>
+          <div class="form-group">
+            <label for="otp-code" class="form-label">Enter 6-Digit OTP</label>
+            <input type="text" id="otp-code" class="form-input" maxlength="6" placeholder="123456">
+          </div>
+          <button type="button" id="btn-verify-otp" class="btn-primary btn-sm-full" style="margin-top: 0.75rem;">Verify OTP & Sign In</button>
+        </div>
+      </div>
+
+      <!-- Divider & Google Sign-In -->
+      <div class="auth-divider"><span>OR</span></div>
+      <div id="google-signin-wrapper" class="google-signin-box">
+        <div id="google-btn-render"></div>
+        <p id="google-not-configured" class="modal-info" style="display: none; text-align: center;">
+          Google Sign-In requires <code>GOOGLE_CLIENT_ID</code> in <code>.env</code>.
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
-  <script src="/static/js/app.js?v=2"></script>
+  <script src="/static/js/app.js?v=12"></script>
 </body>
 </html>

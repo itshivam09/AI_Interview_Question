@@ -19,9 +19,9 @@ def clean_json_response(raw_text: str) -> Any:
     if text.startswith("```"):
         first_newline = text.find("\n")
         if first_newline != -1:
-            text = text[first_newline + 1:]  # remove the first line (```json)
+            text = text[first_newline + 1:]
         if text.endswith("```"):
-            text = text[:-3]                 # remove the closing ```
+            text = text[:-3]
         text = text.strip()
 
     # 2. Try parsing the clean text directly
@@ -46,10 +46,13 @@ def clean_json_response(raw_text: str) -> Any:
 
 class AIInterviewer:
     """
-    Beginner-Friendly AI Interviewer:
-    1. generate_interview_questions -> Asks Gemini to tailor questions based on candidate's resume
-    2. evaluate_candidate_answer     -> Scores candidate answer (0-10) with RAG resume verification
-    3. generate_overall_scorecard    -> Aggregates performance, skill breakdown & hiring recommendation
+    AI Interviewer Engine:
+    1. generate_interview_questions -> Tailors questions to resume, mode & JD
+    2. evaluate_candidate_answer     -> Scores answer (0-10) with RAG evidence & source flag
+    3. generate_overall_scorecard    -> Aggregates performance & hiring recommendation
+    4. analyze_job_description       -> Resume vs JD match score & skill gaps
+    5. generate_followup_question    -> Targeted follow-up probe for partial answers
+    6. evaluate_followup_answer      -> Grades follow-up & awards bonus points
     """
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key
@@ -75,7 +78,7 @@ class AIInterviewer:
 
     def _generate(self, client, prompt: str, system_instruction: str, temperature: float = 0.3):
         """Calls Gemini models with automatic fallback."""
-        models = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest"]
+        models = ["gemini-2.5-flash", "gemini-flash-latest"]
         last_error = RuntimeError("All Gemini models failed.")
         for model in models:
             try:
@@ -100,26 +103,31 @@ class AIInterviewer:
         target_role: str,
         difficulty: str = "Mid-Level",
         num_questions: int = 5,
+        interview_mode: str = "Mixed",
+        job_description: Optional[str] = None,
         api_key_override: Optional[str] = None
     ) -> List[Dict[str, Any]]:
-        """Step 1: Ask Gemini to generate tailored questions grounded in candidate's resume."""
+        """Step 1: Ask Gemini to generate tailored questions grounded in resume, mode, and optional JD."""
         resume_summary = "\n".join([f"### {sec}\n{text[:600]}" for sec, text in resume_sections.items()])
+        jd_block = f"\nTarget Job Description:\n{job_description[:1200]}\n" if job_description else ""
         prompt = f"""
-Role: {target_role} | Difficulty: {difficulty} | Number of Questions: {num_questions}
+Role: {target_role} | Difficulty: {difficulty} | Focus Mode: {interview_mode} | Number of Questions: {num_questions}
 Candidate's Resume:
 {resume_summary}
-
-Generate exactly {num_questions} interview questions covering:
-- 'Project Deep Dive': Architecture and trade-offs of their projects.
-- 'Technical Core': Fundamental languages and frameworks from resume.
-- 'Problem Solving': Real-world scenario for {target_role}.
+{jd_block}
+Generate exactly {num_questions} interview questions tailored to Focus Mode ({interview_mode}):
+- If Coding & DSA: include algorithmic, data-structure, or code-level implementation questions tied to their stack.
+- If System Design: include scalability, caching, database, and architecture trade-off questions.
+- If Behavioral (STAR): include Situation/Task/Action/Result questions grounded in their past work.
+- If Mixed: balance 'Project Deep Dive', 'Technical Core', and 'Problem Solving'.
+If a Job Description is provided, also probe any missing or critical JD requirements.
 
 Return strictly JSON list:
 [
   {{
     "question": "Question text...",
     "category": "Project Deep Dive",
-    "resume_context": "Project from resume...",
+    "resume_context": "Project or JD requirement from resume...",
     "ideal_points": ["Key technical point 1", "Key technical point 2"]
   }}
 ]
@@ -184,11 +192,135 @@ Return strictly JSON:
                 "feedback": data.get("feedback", "Answer evaluated."),
                 "strengths": data.get("strengths", ["Addressed the question"]),
                 "improvements": data.get("improvements", ["Provide deeper technical details"]),
-                "ideal_answer_summary": data.get("ideal_answer_summary", "Detailed explanation required.")
+                "ideal_answer_summary": data.get("ideal_answer_summary", "Detailed explanation required."),
+                "evaluated_by": "ai",
+                "rag_evidence": relevant_rag_chunks,
             }
         except Exception as e:
             print(f"Evaluation error ({e}), using fallback evaluation.")
-            return self._fallback_evaluate(candidate_answer)
+            return self._fallback_evaluate(candidate_answer, relevant_rag_chunks)
+
+    def analyze_job_description(
+        self,
+        resume_text: str,
+        job_description: str,
+        target_role: str = "",
+        api_key_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Compare candidate resume against a target Job Description and identify skill gaps."""
+        prompt = f"""
+Compare the candidate's resume against this Job Description for {target_role or 'the target role'}.
+Resume:
+{resume_text[:3000]}
+
+Job Description:
+{job_description[:2500]}
+
+Return strictly JSON:
+{{
+  "match_score": 78,
+  "matching_skills": ["Skill 1", "Skill 2"],
+  "missing_skills": ["Missing Skill 1", "Missing Skill 2"],
+  "gap_summary": "2-sentence concise comparison."
+}}
+"""
+        try:
+            client = self._get_client(api_key_override)
+            res = self._generate(client, prompt, "You are an ATS and senior technical recruiter.", temperature=0.2)
+            data = clean_json_response(res.text)
+            return {
+                "match_score": max(0, min(100, int(data.get("match_score", 65)))),
+                "matching_skills": data.get("matching_skills", []),
+                "missing_skills": data.get("missing_skills", []),
+                "gap_summary": data.get("gap_summary", "Resume and JD comparison complete."),
+            }
+        except Exception:
+            r_words = set(re.findall(r"[a-zA-Z0-9+#\.]{2,}", resume_text.lower()))
+            jd_words = [w for w in re.findall(r"[a-zA-Z0-9+#\.]{3,}", job_description.lower()) if len(w) > 3]
+            unique_jd = list(dict.fromkeys(jd_words))[:16]
+            matched = [w for w in unique_jd if w in r_words][:8]
+            missing = [w for w in unique_jd if w not in r_words][:8]
+            score = int((len(matched) / max(1, len(matched) + len(missing))) * 100)
+            return {
+                "match_score": score,
+                "matching_skills": matched,
+                "missing_skills": missing,
+                "gap_summary": "Calculated via keyword overlap (configure a Gemini API key for deeper semantic analysis).",
+            }
+
+    def generate_followup_question(
+        self,
+        question_text: str,
+        candidate_answer: str,
+        ideal_points: List[str],
+        api_key_override: Optional[str] = None,
+    ) -> Dict[str, str]:
+        """Generate one targeted follow-up probe when an answer lacks depth."""
+        prompt = f"""
+Original Question: {question_text}
+Candidate's Answer: {candidate_answer}
+Ideal Points Expected: {json.dumps(ideal_points)}
+
+The candidate missed some depth or specifics. Ask ONE concise follow-up probe question to test what they missed.
+Return strictly JSON:
+{{
+  "followup_question": "Follow-up question text...",
+  "focus_area": "2-4 word focus topic (e.g. Cache Invalidation)"
+}}
+"""
+        try:
+            client = self._get_client(api_key_override)
+            res = self._generate(client, prompt, "You are a sharp technical interviewer.", temperature=0.3)
+            data = clean_json_response(res.text)
+            return {
+                "followup_question": data.get("followup_question", "Can you walk through the edge cases and failure modes of your approach?"),
+                "focus_area": data.get("focus_area", "Technical Depth"),
+            }
+        except Exception:
+            return {
+                "followup_question": "What specific bottlenecks, edge cases, or trade-offs did you handle in this implementation?",
+                "focus_area": "Edge Cases & Trade-offs",
+            }
+
+    def evaluate_followup_answer(
+        self,
+        followup_question: str,
+        followup_answer: str,
+        original_score: float,
+        api_key_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Evaluate the follow-up answer and award 0.0 - 2.0 bonus points (max total 10.0)."""
+        prompt = f"""
+Follow-Up Question: {followup_question}
+Candidate's Follow-Up Answer: {followup_answer}
+Original Question Score (out of 10): {original_score}
+
+Award a bonus between 0.0 and 2.0 based on how well the follow-up resolved the missing depth (final score capped at 10.0).
+Return strictly JSON:
+{{
+  "bonus_awarded": 1.5,
+  "followup_feedback": "1-2 sentences evaluating the follow-up."
+}}
+"""
+        try:
+            client = self._get_client(api_key_override)
+            res = self._generate(client, prompt, "You are a fair technical interviewer.", temperature=0.2)
+            data = clean_json_response(res.text)
+            bonus = max(0.0, min(2.0, float(data.get("bonus_awarded", 1.0))))
+            updated = round(min(10.0, original_score + bonus), 1)
+            return {
+                "bonus_awarded": round(bonus, 1),
+                "updated_score": updated,
+                "followup_feedback": data.get("followup_feedback", "Good clarification in follow-up."),
+            }
+        except Exception:
+            words = len(followup_answer.strip().split())
+            bonus = 1.5 if words >= 20 else 0.5 if words >= 8 else 0.0
+            return {
+                "bonus_awarded": bonus,
+                "updated_score": round(min(10.0, original_score + bonus), 1),
+                "followup_feedback": "Evaluated with offline fallback heuristic.",
+            }
 
     def generate_overall_scorecard(
         self,
@@ -209,7 +341,6 @@ Return strictly JSON:
         partial = sum(1 for q in questions_and_answers if q.get("correctness_status") == "Partially Correct")
         incorrect = sum(1 for q in questions_and_answers if q.get("correctness_status") == "Incorrect")
 
-        # Category scores
         category_scores: Dict[str, List[float]] = {}
         for qa in questions_and_answers:
             cat = qa.get("category", "General")
@@ -259,7 +390,7 @@ Return strictly JSON:
             }
 
     def _fallback_questions(self, resume_sections: Dict[str, str], target_role: str, count: int) -> List[Dict[str, Any]]:
-        """Fallback question set when Gemini is offline or rate-limited."""
+        """Fallback question set when Gemini is offline or rate-limited (supports up to 7 questions)."""
         projects = resume_sections.get("PROJECTS", "Application development")[:100]
         skills = resume_sections.get("SKILLS", "Python, APIs, Databases")[:60]
         defaults = [
@@ -267,16 +398,19 @@ Return strictly JSON:
             {"question": f"You mentioned experience with {skills}. Describe a difficult bug you solved using these tools.", "category": "Problem Solving", "resume_context": skills, "ideal_points": ["Root cause analysis", "Testing", "Solution trade-offs"]},
             {"question": f"For a {target_role} role, how do you ensure high performance, security, and test coverage?", "category": "Technical Core", "resume_context": target_role, "ideal_points": ["Testing", "Security", "Query optimization"]},
             {"question": "How do you handle async tasks, database transactions, and concurrency under high traffic?", "category": "System Architecture", "resume_context": "Best practices", "ideal_points": ["Concurrency", "Transactions", "Monitoring"]},
-            {"question": "Describe a time you quickly learned a new technology under tight deadlines.", "category": "Behavioral", "resume_context": "Experience", "ideal_points": ["STAR approach", "Proactive learning", "Impact"]}
+            {"question": "Describe a time you quickly learned a new technology under tight deadlines.", "category": "Behavioral", "resume_context": "Experience", "ideal_points": ["STAR approach", "Proactive learning", "Impact"]},
+            {"question": "If traffic to your primary service suddenly increased 10x, which bottlenecks would appear first and how would you scale it?", "category": "System Architecture", "resume_context": "Scalability & Caching", "ideal_points": ["Caching", "Indexing", "Horizontal scaling"]},
+            {"question": "How do you design clean API contracts, handle breaking changes, and monitor production errors?", "category": "Technical Core", "resume_context": target_role, "ideal_points": ["Versioning", "Observability", "Validation"]},
         ]
         return defaults[:count]
 
-    def _fallback_evaluate(self, candidate_answer: str) -> Dict[str, Any]:
+    def _fallback_evaluate(self, candidate_answer: str, relevant_rag_chunks: Optional[List[Dict]] = None) -> Dict[str, Any]:
         """Simple word-count heuristic evaluator when Gemini is offline."""
         words = len(candidate_answer.strip().split())
+        evidence = relevant_rag_chunks or []
         if words < 10:
-            return {"score": 3.0, "correctness_status": "Incorrect", "is_correct": False, "feedback": "Answer was too brief.", "strengths": ["Attempted response"], "improvements": ["Provide concrete technical mechanisms."], "ideal_answer_summary": "Thorough explanation required."}
+            return {"score": 3.0, "correctness_status": "Incorrect", "is_correct": False, "feedback": "Answer was too brief.", "strengths": ["Attempted response"], "improvements": ["Provide concrete technical mechanisms."], "ideal_answer_summary": "Thorough explanation required.", "evaluated_by": "fallback", "rag_evidence": evidence}
         elif words < 35:
-            return {"score": 6.5, "correctness_status": "Partially Correct", "is_correct": False, "feedback": "Good direction, but lacks depth.", "strengths": ["Understands basic premise"], "improvements": ["Include architectural trade-offs."], "ideal_answer_summary": "Comprehensive explanation required."}
+            return {"score": 6.5, "correctness_status": "Partially Correct", "is_correct": False, "feedback": "Good direction, but lacks depth.", "strengths": ["Understands basic premise"], "improvements": ["Include architectural trade-offs."], "ideal_answer_summary": "Comprehensive explanation required.", "evaluated_by": "fallback", "rag_evidence": evidence}
         else:
-            return {"score": 8.5, "correctness_status": "Correct", "is_correct": True, "feedback": "Thorough and technically sound explanation.", "strengths": ["Detailed explanation", "Demonstrates practical knowledge"], "improvements": ["Mention monitoring or future scalability."], "ideal_answer_summary": "Strong technical answer."}
+            return {"score": 8.5, "correctness_status": "Correct", "is_correct": True, "feedback": "Thorough and technically sound explanation.", "strengths": ["Detailed explanation", "Demonstrates practical knowledge"], "improvements": ["Mention monitoring or future scalability."], "ideal_answer_summary": "Strong technical answer.", "evaluated_by": "fallback", "rag_evidence": evidence}
